@@ -6,7 +6,8 @@ export interface TokenVerifier {
 }
 
 const JWKS_PATH = "/.well-known/jwks.json"
-const ALGORITHMS = ["RS256"]
+const DEFAULT_ALGORITHM = "RS256"
+const ALGORITHMS = ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
 
 /**
  * Verifies tokens against the keys published at `{authUrl}/.well-known/jwks.json`.
@@ -42,9 +43,11 @@ export async function createManualTokenVerifier(
         (pem): pem is string => typeof pem === "string" && pem.length > 0
     )
 
-    let publicKeys: jose.KeyLike[]
+    let publicKeys: CryptoKey[]
     try {
-        publicKeys = await Promise.all(pems.map((pem) => jose.importSPKI(pem, "RS256")))
+        publicKeys = await Promise.all(
+            pems.map((pem) => jose.importSPKI(pem, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM))
+        )
     } catch (e) {
         const publicKeyErrorMessage = "Error initializing auth library. Unable to import public key"
         console.error(publicKeyErrorMessage)

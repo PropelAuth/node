@@ -16,17 +16,17 @@
         "user"
     ],
     "dependencies": {
-        "@propelauth/node-apis": "^2.1.37",
-        "jose": "^5.10.0"
+        "@propelauth/node-apis": "link:../../../node-apis",
+        "jose": "^6.3.0"
     },
     "devDependencies": {
         "@rollup/plugin-commonjs": "^19.0.2",
         "@rollup/plugin-node-resolve": "^13.3.0",
         "@rollup/plugin-typescript": "^8.5.0",
         "@types/express": "^4.17.25",
-        "@types/jest": "^27.5.2",
+        "@types/jest": "^30.0.0",
         "@types/uuid": "^8.3.4",
-        "jest": "^27.5.1",
+        "jest": "^30.2.0",
         "jest-fetch-mock": "^3.0.3",
         "nock": "^13.5.6",
         "prettier": "^2.8.8",
@@ -34,9 +34,9 @@
         "rimraf": "^3.0.2",
         "rollup": "^2.80.0",
         "rollup-plugin-peer-deps-external": "^2.2.4",
-        "ts-jest": "^27.1.5",
+        "ts-jest": "^29.4.5",
         "tslib": "^2.8.1",
-        "typescript": "^4.9.5",
+        "typescript": "^5.9.3",
         "uuid": "^8.3.2"
     },
     "scripts": {
@@ -50,6 +50,9 @@
     },
     "main": "dist/index.js",
     "module": "dist/index.es.js",
+    "engines": {
+        "node": "^20.19.0 || ^22.12.0 || >=23.0.0"
+    },
     "files": [
         "dist"
     ],
@@ -62,8 +65,20 @@
             "js"
         ],
         "transform": {
-            "^.+\\.(ts|tsx)?$": "ts-jest"
+            "^.+\\.(ts|js)$": [
+                "ts-jest",
+                {
+                    "tsconfig": {
+                        "allowJs": true,
+                        "module": "commonjs",
+                        "target": "es2022"
+                    }
+                }
+            ]
         },
+        "transformIgnorePatterns": [
+            "/node_modules/(?!(\\.pnpm/jose@[^/]+/node_modules/)?jose/)"
+        ],
         "setupFiles": [
             "./setupJest.js"
         ]
