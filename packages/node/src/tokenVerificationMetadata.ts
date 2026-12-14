@@ -8,11 +8,19 @@ export interface TokenVerifier {
 const JWKS_PATH = "/.well-known/jwks.json"
 const DEFAULT_ALGORITHM = "RS256"
 const ALGORITHMS = ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
-const ML_DSA_UNSUPPORTED_MESSAGE =
-    "This Node.js runtime does not support ML-DSA. Try upgrading to Node.js 24.7 or later"
+function unsupportedAlgorithmMessage(e: unknown, alg: string | undefined): string | undefined {
+    if (e instanceof Error && e.name === "NotSupportedError" && alg) {
+        return `${alg} is not supported by this Node.js runtime`
+    }
+    return undefined
+}
 
-function isUnsupportedAlgorithmError(e: unknown): boolean {
-    return e instanceof Error && e.name === "NotSupportedError"
+function tokenAlg(bearerToken: string): string | undefined {
+    try {
+        return jose.decodeProtectedHeader(bearerToken).alg
+    } catch {
+        return undefined
+    }
 }
 
 /**
@@ -36,7 +44,8 @@ export async function createJwksTokenVerifier(authUrl: URL): Promise<TokenVerifi
                 const { payload } = await jose.jwtVerify(bearerToken, jwks, options)
                 return payload
             } catch (e) {
-                throw isUnsupportedAlgorithmError(e) ? new Error(ML_DSA_UNSUPPORTED_MESSAGE) : e
+                const message = unsupportedAlgorithmMessage(e, tokenAlg(bearerToken))
+                throw message ? new Error(message) : e
             }
         },
     }
@@ -59,9 +68,10 @@ export async function createManualTokenVerifier(
             pems.map((pem) => jose.importSPKI(pem, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM))
         )
     } catch (e) {
-        const publicKeyErrorMessage = isUnsupportedAlgorithmError(e)
-            ? `Error initializing auth library. ${ML_DSA_UNSUPPORTED_MESSAGE}`
-            : "Error initializing auth library. Unable to import public key"
+        const publicKeyErrorMessage = `Error initializing auth library. ${
+            unsupportedAlgorithmMessage(e, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM) ??
+            "Unable to import public key"
+        }`
         console.error(publicKeyErrorMessage)
         throw new UnexpectedException(publicKeyErrorMessage)
     }
