@@ -8,6 +8,12 @@ export interface TokenVerifier {
 const JWKS_PATH = "/.well-known/jwks.json"
 const DEFAULT_ALGORITHM = "RS256"
 const ALGORITHMS = ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
+const ML_DSA_UNSUPPORTED_MESSAGE =
+    "This Node.js runtime does not support ML-DSA. Try upgrading to Node.js 24.7 or later"
+
+function isUnsupportedAlgorithmError(e: unknown): boolean {
+    return e instanceof Error && e.name === "NotSupportedError"
+}
 
 /**
  * Verifies tokens against the keys published at `{authUrl}/.well-known/jwks.json`.
@@ -26,8 +32,12 @@ export async function createJwksTokenVerifier(authUrl: URL): Promise<TokenVerifi
 
     return {
         verify: async (bearerToken) => {
-            const { payload } = await jose.jwtVerify(bearerToken, jwks, options)
-            return payload
+            try {
+                const { payload } = await jose.jwtVerify(bearerToken, jwks, options)
+                return payload
+            } catch (e) {
+                throw isUnsupportedAlgorithmError(e) ? new Error(ML_DSA_UNSUPPORTED_MESSAGE) : e
+            }
         },
     }
 }
@@ -49,7 +59,9 @@ export async function createManualTokenVerifier(
             pems.map((pem) => jose.importSPKI(pem, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM))
         )
     } catch (e) {
-        const publicKeyErrorMessage = "Error initializing auth library. Unable to import public key"
+        const publicKeyErrorMessage = isUnsupportedAlgorithmError(e)
+            ? `Error initializing auth library. ${ML_DSA_UNSUPPORTED_MESSAGE}`
+            : "Error initializing auth library. Unable to import public key"
         console.error(publicKeyErrorMessage)
         throw new UnexpectedException(publicKeyErrorMessage)
     }
