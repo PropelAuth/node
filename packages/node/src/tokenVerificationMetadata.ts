@@ -6,7 +6,6 @@ export interface TokenVerifier {
 }
 
 const JWKS_PATH = "/.well-known/jwks.json"
-const DEFAULT_ALGORITHM = "RS256"
 const ALGORITHMS = ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
 function unsupportedAlgorithmMessage(e: unknown, alg: string | undefined): string | undefined {
     if (e instanceof Error && e.name === "NotSupportedError" && alg) {
@@ -51,6 +50,20 @@ export async function createJwksTokenVerifier(authUrl: URL): Promise<TokenVerifi
     }
 }
 
+async function importPublicKey(pem: string): Promise<{ alg: string; key: CryptoKey }> {
+    for (const alg of ALGORITHMS) {
+        try {
+            return { alg, key: await jose.importSPKI(pem, alg) }
+        } catch {
+            continue
+        }
+    }
+    const publicKeyErrorMessage =
+        "Error initializing auth library: unable to import public key. If it is an ML-DSA key, ML-DSA may not be supported by this Node.js runtime."
+    console.error(publicKeyErrorMessage)
+    throw new UnexpectedException(publicKeyErrorMessage)
+}
+
 /**
  * Verifies tokens against manually supplied PEM public keys: `verifierKey` first,
  * then `fallbackVerifierKey` if present.
@@ -62,28 +75,17 @@ export async function createManualTokenVerifier(
         (pem): pem is string => typeof pem === "string" && pem.length > 0
     )
 
-    let publicKeys: CryptoKey[]
-    try {
-        publicKeys = await Promise.all(
-            pems.map((pem) => jose.importSPKI(pem, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM))
-        )
-    } catch (e) {
-        const publicKeyErrorMessage = `Error initializing auth library. ${
-            unsupportedAlgorithmMessage(e, tokenVerificationMetadata.alg ?? DEFAULT_ALGORITHM) ??
-            "Unable to import public key"
-        }`
-        console.error(publicKeyErrorMessage)
-        throw new UnexpectedException(publicKeyErrorMessage)
-    }
+    const publicKeys = await Promise.all(pems.map(importPublicKey))
 
     const options: jose.JWTVerifyOptions = { algorithms: ALGORITHMS, issuer: tokenVerificationMetadata.issuer }
 
     return {
         verify: async (bearerToken) => {
-            let lastError: unknown
-            for (const publicKey of publicKeys) {
+            const alg = tokenAlg(bearerToken)
+            let lastError: unknown = new Error(`No verifier key matches the token's algorithm (${alg})`)
+            for (const publicKey of publicKeys.filter((publicKey) => publicKey.alg === alg)) {
                 try {
-                    const { payload } = await jose.jwtVerify(bearerToken, publicKey, options)
+                    const { payload } = await jose.jwtVerify(bearerToken, publicKey.key, options)
                     return payload
                 } catch (e: unknown) {
                     // Only a signature mismatch means "try the next key". The signature is

@@ -72,8 +72,8 @@ importers:
   packages/node:
     dependencies:
       '@propelauth/node-apis':
-        specifier: link:../../../node-apis
-        version: link:../../../node-apis
+        specifier: ^2.1.37
+        version: 2.1.37
       jose:
         specifier: ^6.3.0
         version: 6.3.0
