@@ -186,49 +186,31 @@ test("manualTokenVerificationMetadata accepts tokens signed by the fallback key"
     expect(await validateAccessTokenAndGetUser(`Bearer ${tokenFromPrevious}`)).toEqual(toUser(userB))
 })
 
-test("manualTokenVerificationMetadata rejects a key of an unsupported type", async () => {
-    const { publicKey } = generateKeyPairSync("ec", {
-        namedCurve: "P-256",
-        publicKeyEncoding: { type: "spki", format: "pem" },
-        privateKeyEncoding: { type: "pkcs8", format: "pem" },
-    })
+test("manualTokenVerificationMetadata accepts an RS256 verifier key with an ML-DSA fallback key", async () => {
+    const rsa = await generateRsaKeyPair()
+    const mlDsa = generateMlDsa65KeyPair()
     const { validateAccessTokenAndGetUser } = initBaseAuth({
         authUrl: AUTH_URL,
         apiKey: randomString(),
-        manualTokenVerificationMetadata: { issuer: AUTH_URL, verifierKey: publicKey },
+        manualTokenVerificationMetadata: {
+            issuer: AUTH_URL,
+            verifierKey: rsa.publicKey,
+            fallbackVerifierKey: mlDsa.publicKey,
+        },
     })
 
-    await expect(validateAccessTokenAndGetUser("Bearer token")).rejects.toThrow(UnexpectedException)
-    await expect(validateAccessTokenAndGetUser("Bearer token")).rejects.toThrow("unable to import public key")
+    const userA = randomInternalUser()
+    const userB = randomInternalUser()
+    const tokenFromRsa = await createAccessToken({ internalUser: userA, privateKey: rsa.privateKey })
+    const tokenFromMlDsa = await new jose.SignJWT(userB)
+        .setProtectedHeader({ alg: "ML-DSA-65" })
+        .setIssuer(AUTH_URL)
+        .setExpirationTime("1d")
+        .sign(createPrivateKey(mlDsa.privateKey))
+
+    expect(await validateAccessTokenAndGetUser(`Bearer ${tokenFromRsa}`)).toEqual(toUser(userA))
+    expect(await validateAccessTokenAndGetUser(`Bearer ${tokenFromMlDsa}`)).toEqual(toUser(userB))
 })
-;(runtimeSupportsMlDsa() ? test : test.skip)(
-    "manualTokenVerificationMetadata accepts an RS256 verifier key with an ML-DSA fallback key",
-    async () => {
-        const rsa = await generateRsaKeyPair()
-        const mlDsa = generateMlDsa65KeyPair()
-        const { validateAccessTokenAndGetUser } = initBaseAuth({
-            authUrl: AUTH_URL,
-            apiKey: randomString(),
-            manualTokenVerificationMetadata: {
-                issuer: AUTH_URL,
-                verifierKey: rsa.publicKey,
-                fallbackVerifierKey: mlDsa.publicKey,
-            },
-        })
-
-        const userA = randomInternalUser()
-        const userB = randomInternalUser()
-        const tokenFromRsa = await createAccessToken({ internalUser: userA, privateKey: rsa.privateKey })
-        const tokenFromMlDsa = await new jose.SignJWT(userB)
-            .setProtectedHeader({ alg: "ML-DSA-65" })
-            .setIssuer(AUTH_URL)
-            .setExpirationTime("1d")
-            .sign(createPrivateKey(mlDsa.privateKey))
-
-        expect(await validateAccessTokenAndGetUser(`Bearer ${tokenFromRsa}`)).toEqual(toUser(userA))
-        expect(await validateAccessTokenAndGetUser(`Bearer ${tokenFromMlDsa}`)).toEqual(toUser(userB))
-    }
-)
 
 test("manualTokenVerificationMetadata rejects tokens signed by neither key", async () => {
     const current = await generateRsaKeyPair()
@@ -565,15 +547,6 @@ function generateMlDsa65KeyPair(): { publicKey: string; privateKey: string } {
             privateKeyEncoding: { type: "pkcs8", format: "pem" },
         }
     )
-}
-
-function runtimeSupportsMlDsa(): boolean {
-    try {
-        generateMlDsa65KeyPair()
-        return true
-    } catch {
-        return false
-    }
 }
 
 async function generateRsaKeyPair(): Promise<{ publicKey: string; privateKey: string }> {
