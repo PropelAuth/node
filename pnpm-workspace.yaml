@@ -1,4 +1,4 @@
 packages:
     - "packages/*"
 minimumReleaseAgeExclude:
-    - "@propelauth/node-apis@2.1.38"
+    - "@propelauth/node-apis@2.1.37"
