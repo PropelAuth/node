@@ -82,6 +82,9 @@ export async function createManualTokenVerifier(
     return {
         verify: async (bearerToken) => {
             const alg = tokenAlg(bearerToken)
+            if (!alg) {
+                throw new Error("Unable to decode jwt")
+            }
             let lastError: unknown = new Error(`No verifier key matches the token's algorithm (${alg})`)
             for (const publicKey of publicKeys.filter((publicKey) => publicKey.alg === alg)) {
                 try {
