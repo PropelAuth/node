@@ -6,7 +6,21 @@ export interface TokenVerifier {
 }
 
 const JWKS_PATH = "/.well-known/jwks.json"
-const ALGORITHMS = ["RS256"]
+const ALGORITHMS = ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
+function unsupportedAlgorithmMessage(e: unknown, alg: string | undefined): string | undefined {
+    if (e instanceof Error && e.name === "NotSupportedError" && alg) {
+        return `${alg} is not supported by this Node.js runtime`
+    }
+    return undefined
+}
+
+function tokenAlg(bearerToken: string): string | undefined {
+    try {
+        return jose.decodeProtectedHeader(bearerToken).alg
+    } catch {
+        return undefined
+    }
+}
 
 /**
  * Verifies tokens against the keys published at `{authUrl}/.well-known/jwks.json`.
@@ -25,10 +39,29 @@ export async function createJwksTokenVerifier(authUrl: URL): Promise<TokenVerifi
 
     return {
         verify: async (bearerToken) => {
-            const { payload } = await jose.jwtVerify(bearerToken, jwks, options)
-            return payload
+            try {
+                const { payload } = await jose.jwtVerify(bearerToken, jwks, options)
+                return payload
+            } catch (e) {
+                const message = unsupportedAlgorithmMessage(e, tokenAlg(bearerToken))
+                throw message ? new Error(message) : e
+            }
         },
     }
+}
+
+async function importPublicKey(pem: string): Promise<{ alg: string; key: CryptoKey }> {
+    for (const alg of ALGORITHMS) {
+        try {
+            return { alg, key: await jose.importSPKI(pem, alg) }
+        } catch {
+            continue
+        }
+    }
+    const publicKeyErrorMessage =
+        "Error initializing auth library: unable to import public key. If it is an ML-DSA key, ML-DSA may not be supported by this Node.js runtime."
+    console.error(publicKeyErrorMessage)
+    throw new UnexpectedException(publicKeyErrorMessage)
 }
 
 /**
@@ -42,23 +75,20 @@ export async function createManualTokenVerifier(
         (pem): pem is string => typeof pem === "string" && pem.length > 0
     )
 
-    let publicKeys: jose.KeyLike[]
-    try {
-        publicKeys = await Promise.all(pems.map((pem) => jose.importSPKI(pem, "RS256")))
-    } catch (e) {
-        const publicKeyErrorMessage = "Error initializing auth library. Unable to import public key"
-        console.error(publicKeyErrorMessage)
-        throw new UnexpectedException(publicKeyErrorMessage)
-    }
+    const publicKeys = await Promise.all(pems.map(importPublicKey))
 
     const options: jose.JWTVerifyOptions = { algorithms: ALGORITHMS, issuer: tokenVerificationMetadata.issuer }
 
     return {
         verify: async (bearerToken) => {
-            let lastError: unknown
-            for (const publicKey of publicKeys) {
+            const alg = tokenAlg(bearerToken)
+            if (!alg) {
+                throw new Error("Unable to decode jwt")
+            }
+            let lastError: unknown = new Error(`No verifier key matches the token's algorithm (${alg})`)
+            for (const publicKey of publicKeys.filter((publicKey) => publicKey.alg === alg)) {
                 try {
-                    const { payload } = await jose.jwtVerify(bearerToken, publicKey, options)
+                    const { payload } = await jose.jwtVerify(bearerToken, publicKey.key, options)
                     return payload
                 } catch (e: unknown) {
                     // Only a signature mismatch means "try the next key". The signature is
