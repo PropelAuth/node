@@ -11,8 +11,8 @@ importers:
   packages/cloudflare-worker:
     dependencies:
       '@propelauth/node-apis':
-        specifier: ^2.1.37
-        version: 2.1.37
+        specifier: ^2.1.38
+        version: 2.1.38
       jose:
         specifier: ^5.10.0
         version: 5.10.0
@@ -588,9 +588,6 @@ packages:
   '@pkgr/core@0.3.6':
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
     engines: {node: ^14.18.0 || >=16.0.0}
-
-  '@propelauth/node-apis@2.1.37':
-    resolution: {integrity: sha512-uBYDiMP3p7GIIWjlJQDV7tcujAuYOC9orIeRg1m1WTbOVHJbJ9zwFD0ZKPQlQzJtQIju4rKX9IlZ/T28q10UKQ==}
 
   '@propelauth/node-apis@2.1.38':
     resolution: {integrity: sha512-zM5kuQIPkqcAmlELtTmzH00tZPCzA765t6yr+ZIFtxhMeEfCyTi04mhKe9ym+YJdglrbYd7LsABrE1dVpAhL0g==}
@@ -3121,8 +3118,6 @@ snapshots:
     optional: true
 
   '@pkgr/core@0.3.6': {}
-
-  '@propelauth/node-apis@2.1.37': {}
 
   '@propelauth/node-apis@2.1.38': {}
 
