@@ -11,8 +11,8 @@ importers:
   packages/cloudflare-worker:
     dependencies:
       '@propelauth/node-apis':
-        specifier: ^2.1.37
-        version: 2.1.37
+        specifier: ^2.1.38
+        version: 2.1.38
       jose:
         specifier: ^5.10.0
         version: 5.10.0
@@ -69,8 +69,8 @@ importers:
   packages/node:
     dependencies:
       '@propelauth/node-apis':
-        specifier: ^2.1.37
-        version: 2.1.37
+        specifier: ^2.1.38
+        version: 2.1.38
       jose:
         specifier: ^6.3.0
         version: 6.3.1
@@ -589,8 +589,8 @@ packages:
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
     engines: {node: ^14.18.0 || >=16.0.0}
 
-  '@propelauth/node-apis@2.1.37':
-    resolution: {integrity: sha512-uBYDiMP3p7GIIWjlJQDV7tcujAuYOC9orIeRg1m1WTbOVHJbJ9zwFD0ZKPQlQzJtQIju4rKX9IlZ/T28q10UKQ==}
+  '@propelauth/node-apis@2.1.38':
+    resolution: {integrity: sha512-zM5kuQIPkqcAmlELtTmzH00tZPCzA765t6yr+ZIFtxhMeEfCyTi04mhKe9ym+YJdglrbYd7LsABrE1dVpAhL0g==}
 
   '@rollup/plugin-commonjs@19.0.2':
     resolution: {integrity: sha512-gBjarfqlC7qs0AutpRW/hrFNm+cd2/QKxhwyFa+srbg1oX7rDsEU3l+W7LAUhsAp9mPJMAkXDhLbQaVwEaE8bA==}
@@ -3119,7 +3119,7 @@ snapshots:
 
   '@pkgr/core@0.3.6': {}
 
-  '@propelauth/node-apis@2.1.37': {}
+  '@propelauth/node-apis@2.1.38': {}
 
   '@rollup/plugin-commonjs@19.0.2(rollup@2.80.0)':
     dependencies:
